@@ -168,9 +168,9 @@ The Receiver considers this event to be the Epoch, "zero milliseconds" as refere
 
 #### 2.3.2.2. Time Encoding: Base126
 
-The number of milliseconds since the last event (here called "Time") is sent in two parts, 7 bits each: the most significant bits in the Pressure of the Polyphonic Aftertouch event, followed by the least significant bits in the Velocity of a Note On/Off event.
+The number of milliseconds since the last event (here called "Time") is sent in two parts, 7 bits each: the most significant bits (MSB) in the Pressure of the Polyphonic Aftertouch event, followed by the least significant bits (LSB) in the Velocity of a Note On/Off event.
 
-Remember, a Note On/Off Velocity of 0 or 127 means "No timing information available" so we can't use those values.  That leaves 126 Velocity values, and all 128 Aftertouch Pressures.
+Remember, a Note On/Off Velocity of 0 or 127 means "No timing information available" so we can't use those values.  That leaves 126 Velocity values (1 through 126), and all 128 Aftertouch Pressures.
 
 Since we can't use Time=0, and to minimize off-by-one confusion while debugging, we consider `Time - 1` when doing the following math.  This makes the Note On/Off Velocity equal to the actual time, when the Aftertouch Pressure is calculated to be 0.
 
@@ -190,7 +190,7 @@ A spreadsheet to [validate the math can be found here](https://docs.google.com/s
 Two MIDI events are sent:
 
 1. Polyphonic Aftertouch (MIDI Status 0xA0) to the event's Note, with Pressure set as above.  If the Pressure value is 0, this event may be omitted.
-2. Event Note On (MIDI Status 0x90) of Off (MIDI Status 0x80) to the event's Note, with the Velocity set as above.
+2. Event Note On (MIDI Status 0x90) or Off (MIDI Status 0x80) to the event's Note, with the Velocity set as above.
 
 #### 2.3.2.3. The largest number that can be represented
 
