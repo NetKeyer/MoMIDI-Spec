@@ -32,7 +32,7 @@ A Quick Reference for the MIDI Protocol: <https://www.songstuff.com/recording/ar
   * [1.1. Terms](#11-terms)
   * [1.2. Numeric Conventions](#12-numeric-conventions)
   * [1.3. MoMIDI Versions](#13-momidi-versions)
-    * [1.3.1. List of Versions](#131-list-of-versions)
+    * [1.3.1. List of MoMIDI Versions](#131-list-of-momidi-versions)
 * [2. MoMIDI Protocol](#2-momidi-protocol)
   * [2.1. Note Values](#21-note-values)
   * [2.2. MoMIDI Without Timing](#22-momidi-without-timing)
@@ -76,7 +76,6 @@ A Quick Reference for the MIDI Protocol: <https://www.songstuff.com/recording/ar
   * MIDI Control Change event: Includes two 7-bit values: Channel, and Value.
   * MIDI Song Select event: Includes only one 7-bit value: Song Number.
   * MIDI System Exclusive (SysEx) Start/End events: Includes a 7-bit Manufacturer ID value, and an arbitrary number of 7-bit Data values.
-* **Timing Round**: The state machine that tracks timing information.  It starts with a time value of zero, and ends after there's been more than [`MAX_COUNT`](#2323-the-largest-number-that-can-be-represented) milliseconds since the last tracked event, after which the next event sent will be sent with a value of zero and start a new Timing Round.
 * **Sender**: the device sending the MoMIDI packets.
 * **Receiver**: the software on the computer receiving and interpreting the MoMIDI packets.
 
@@ -97,7 +96,7 @@ The version can be written for human consumption using decimal as: `v[major 0..7
 
 When writing the version in a technical context, it may also be written as a hexadecimal number: `0x[major 0..7][minor 0..F]`  For example: `0x2A` is equivalent to `v2.10`.
 
-### 1.3.1. List of Versions
+### 1.3.1. List of MoMIDI Versions
 
 | Version | Release Date | Description/More Information |
 | ------- | ------------ | ---------------------------- |
@@ -117,7 +116,7 @@ MIDI Note On/Off events send a 7-bit Note value, and a 7-bit value called Veloci
 * Note 21: right paddle
 * Note 30: straight key
 * Note 31: PTT
-* (There are a lot of other MIDI events used for various other radio control features, but we are concentrating on CW here.)
+* (There are a lot of other MIDI events used for various other radio control features, but this document limits scope to the keying relevant events.)
 
 ## 2.2. MoMIDI Without Timing
 
@@ -131,11 +130,11 @@ To send timing information, the Sender measures in firmware the time between key
   * This event is optional.  If the MSB are 0, this event can be omitted.
 * The 7 least significant bits (LSB) as the Velocity of a Note On/Off event.
 
-Remember, Velocities of 0 and 127 mean "no timing information."  We can't use those values, leaving 126 usable values in the Velocity field, and the full 128 values in the Pressure field.  126*128 is enough to count over 16 seconds.  Beyond that, precise timing isn't critical so we reset the timer and start over.
+Remember, Velocities of 0 and 127 mean "no timing information."  We can't use those values, leaving 126 usable values in the Velocity field, and the full 128 values in the Pressure field.  126*128 millisends is enough to count over 16 seconds.  Beyond that, precise timing isn't critical.
 
 Calculating the values sent in the Note On/Off Velocity and Aftertouch Pressure are defined below.
 
-Sending a Polyphonic Aftertouch event is optional.  When the time is \<= 126ms, the Pressure value of the Polyphonic Aftertouch event is 0 and can be omitted.  If the Receiver receives a Note On/Off event without a preceding PA event, the Receiver assumes the MSB are 0.
+Sending a Polyphonic Aftertouch event is optional.  When the time is \<= 126ms, the Pressure value of the Polyphonic Aftertouch event is 0 and can be omitted.  If the Receiver receives a Note On/Off event without a preceding PA event, the Receiver treats the MSB as 0.
 
 If possible, send the Aftertouch and Note On/Off events in the same USB packet, to minimize latency on the receiver side.
 
@@ -158,14 +157,14 @@ Here are the rules used to encode time since last event: 1 .. 16128ms, into MIDI
 
 #### 2.3.2.1. No Time Available, or Timer Reset
 
-When it's been more than [`MAX_COUNT`](#2323-the-largest-number-that-can-be-represented) milliseconds since the last event, the next event is treated as if no timing information is available.
+When it's been more than [`MAX_COUNT`](#2323-the-largest-number-that-can-be-represented) milliseconds since the last event, the Sender sends the next event as if no timing information is available.  The Receiver uses the time this event was received as the epoch for future timed events.
 
 The Sender sends two MIDI events, one of which is optional:
 
 1. **OPTIONAL**: Polyphonic Aftertouch (MIDI Status 0xA0) to the event's Note, with Pressure set to 0.
 2. Note On (MIDI Status 0x90) or Off (MIDI Status 0x80) to the event's Note, with Velocity set to 127 (Note On) or 0 (Note Off).
 
-The Receiver considers this event to be "zero milliseconds" as referenced by future events that do send timing information, until another "no timing information available" event is received.
+The Receiver considers this event to be the Epoch, "zero milliseconds" as referenced by future timed events.
 
 #### 2.3.2.2. Time Encoding: Base126
 
@@ -177,10 +176,12 @@ Since we can't use Time=0, and to minimize off-by-one confusion while debugging,
 
 The following pseudo-code works for values `1 <= Time <= MAX_VALUE`.  Notably, they do NOT work for `Time == 0`.  So make sure you handle a zero time explicitly.
 
+The Sender calculates:
+
 * `Polyphonic Aftertouch Pressure = floor((Time-1)/126)`
 * `Note On/Off Velocity = (Time-1)%126 + 1`
 
-On the receiving side, you calculate the time as:
+The Receiver calculates:
 
 * `Time = Velocity + Pressure*126`
 
@@ -193,15 +194,13 @@ Two MIDI events are sent:
 
 #### 2.3.2.3. The largest number that can be represented
 
-The maximum value that can be represented is: `MAX_COUNT = 128*126 = 16128`.  This represents the number of idle milliseconds when the timing gets reset.
+The maximum value that can be represented is: `MAX_COUNT = 128*126 = 16128`.  This represents the number of idle milliseconds after which the next event sent is a "no timing information available."
 
 ## 2.4. MoMIDI Version Query
 
 Either participant, Sender or Receiver, may request that the other indicate what [version of the MoMIDI protocol](#13-momidi-versions) they are using.  This part of the protocol is symmetric; either side may initiate the exchange and the other may respond.  For writing clarity, we use the terms Requester and Responder here instead of Sender and Receiver.
 
 The Requester sends a Song Select event (MIDI Status 0xF3) with the 7-bit Song Number set to 0.  When the Responder receives the Song Select event with a Song Number of 0, it should respond with a Song Select event, with the Song Number set to the MoMIDI version that the Responder supports.
-
-Either side may also offer its version unsolicited by just sending a Song Select event with the Song Number set to its MoMIDI version.  There is no acknowledgement required or expected.
 
 ### 2.4.1. What to do with the Version
 
