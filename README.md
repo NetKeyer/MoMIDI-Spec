@@ -39,7 +39,7 @@ A Quick Reference for the MIDI Protocol: <https://www.songstuff.com/recording/ar
   * [2.3. Timing Information](#23-timing-information)
     * [2.3.1. How Time Is Measured Between Events](#231-how-time-is-measured-between-events)
     * [2.3.2. Representing Time in MIDI](#232-representing-time-in-midi)
-      * [2.3.2.1. No Time Available, or Timer Reset](#2321-no-time-available-or-timer-reset)
+      * [2.3.2.1. No Time Available](#2321-no-time-available)
       * [2.3.2.2. Time Encoding: Base126](#2322-time-encoding-base126)
       * [2.3.2.3. The largest number that can be represented](#2323-the-largest-number-that-can-be-represented)
   * [2.4. MoMIDI Version Query](#24-momidi-version-query)
@@ -155,16 +155,14 @@ Timing is tracked between all CW MIDI events, even if they were a different even
 
 Here are the rules used to encode time since last event: 1 .. 16128ms, into MIDI events and values.
 
-#### 2.3.2.1. No Time Available, or Timer Reset
+#### 2.3.2.1. No Time Available
 
-When it's been more than [`MAX_COUNT`](#2323-the-largest-number-that-can-be-represented) milliseconds since the last event, the Sender sends the next event as if no timing information is available.  The Receiver uses the time this event was received as the epoch for future timed events.
+When it's been more than [`MAX_COUNT`](#2323-the-largest-number-that-can-be-represented) milliseconds since the last event, the Sender sends the next event as if no timing information is available.
 
 The Sender sends two MIDI events, one of which is optional:
 
 1. **OPTIONAL**: Polyphonic Aftertouch (MIDI Status 0xA0) to the event's Note, with Pressure set to 0.
 2. Note On (MIDI Status 0x90) or Off (MIDI Status 0x80) to the event's Note, with Velocity set to 127 (Note On) or 0 (Note Off).
-
-The Receiver considers this event to be the Epoch, "zero milliseconds" as referenced by future timed events.
 
 #### 2.3.2.2. Time Encoding: Base126
 
