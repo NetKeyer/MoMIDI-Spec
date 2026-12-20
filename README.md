@@ -104,7 +104,7 @@ Version `0x00` (`v0.0`) is not a protocol version; it is the MoMIDI Version Quer
 | ------- | ------------ | ---------------------------- |
 | no version | 2025-11-24 | Initial development. Changed a whole lot. |
 | 0x00 | 2026-07-01 | MoMIDI Version Query flag.  In a request, asks the other participant to respond with its MoMIDI version.  Never appears in a response: firmware that predates version numbers (labeled v0.0 here) doesn't implement the query, so no device ever answers with 0x00. |
-| 0x01 | 2026-07-01 | Timing MSB to Polyphonic Aftertouch.  MoMIDI Version to Song Select.  Start tracking Manufacturer IDs for SysEx messages. |
+| 0x01 | 2026-12-19 | Timing MSB to Polyphonic Aftertouch.  MoMIDI Version to Song Select.  Start tracking Manufacturer IDs for SysEx messages. |
 
 # 2. MoMIDI Protocol
 
